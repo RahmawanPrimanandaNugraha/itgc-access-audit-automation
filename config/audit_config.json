@@ -1,0 +1,101 @@
+{
+  "entity_name": "Dinas Contoh Kabupaten Fiktif (data sintetis)",
+  "dormant_days": 90,
+  "service_account_prefixes": [
+    "svc_"
+  ],
+  "privileged_groups": [
+    "Domain Admins",
+    "Enterprise Admins",
+    "Schema Admins",
+    "Administrators"
+  ],
+  "privileged_allowed_units": [
+    "Teknologi Informasi"
+  ],
+  "sod_conflicts": [
+    {
+      "groups": [
+        "FIN-Pembayaran-Input",
+        "FIN-Pembayaran-Approve"
+      ],
+      "description": "Menginput sekaligus menyetujui pembayaran"
+    },
+    {
+      "groups": [
+        "PROC-Vendor-Master",
+        "FIN-Pembayaran-Input"
+      ],
+      "description": "Mengelola data master vendor sekaligus menginput pembayaran ke vendor"
+    }
+  ],
+  "generic_account_patterns": [
+    "^(admin|staf|staff|operator|bagian|user)[._-]",
+    "^[a-z]+[0-9]{2,}$"
+  ],
+  "generic_description_keywords": [
+    "bersama",
+    "shared",
+    "generic",
+    "umum bagian"
+  ],
+  "risk_methodology": {
+    "scale": "Likelihood x Impact",
+    "likelihood": {
+      "1": "Rendah",
+      "2": "Sedang",
+      "3": "Tinggi"
+    },
+    "impact": {
+      "1": "Rendah",
+      "2": "Sedang",
+      "3": "Tinggi"
+    },
+    "matrix": {
+      "1": "Rendah",
+      "2": "Rendah",
+      "3": "Sedang",
+      "4": "Sedang",
+      "6": "Tinggi",
+      "9": "Tinggi"
+    },
+    "note": "Skor 1–3 × 1–3 hanya menghasilkan nilai 1, 2, 3, 4, 6, dan 9. Skor bersifat metodologi simulasi portfolio. Dalam pemeriksaan nyata, skala dan parameter risiko ditetapkan sesuai tujuan pemeriksaan dan ketentuan yang berlaku."
+  },
+  "risk_profiles": {
+    "C-01": {
+      "likelihood": 3,
+      "impact": 3,
+      "rationale": "Akun pegawai yang sudah keluar tetap aktif dapat membuka akses yang tidak lagi memiliki dasar kebutuhan tugas."
+    },
+    "C-02": {
+      "likelihood": 2,
+      "impact": 2,
+      "rationale": "Akun yang lama tidak digunakan dapat luput dari pemantauan dan tetap tersedia untuk disalahgunakan."
+    },
+    "C-03": {
+      "likelihood": 2,
+      "impact": 2,
+      "rationale": "Password yang tidak kedaluwarsa memperpanjang masa berlaku kredensial jika kredensial diketahui pihak lain."
+    },
+    "C-04": {
+      "likelihood": 3,
+      "impact": 3,
+      "rationale": "Privileged access memiliki kemampuan perubahan konfigurasi dan administrasi domain yang luas."
+    },
+    "C-05": {
+      "likelihood": 2,
+      "impact": 3,
+      "rationale": "Konflik akses dapat memungkinkan satu pengguna menjalankan fungsi yang seharusnya saling mengawasi."
+    },
+    "C-06": {
+      "likelihood": 2,
+      "impact": 2,
+      "rationale": "Akun tanpa pemilik yang dapat ditelusuri meningkatkan risiko akses tanpa akuntabilitas."
+    },
+    "C-07": {
+      "likelihood": 2,
+      "impact": 2,
+      "rationale": "Akun bersama melemahkan individual accountability dan jejak audit."
+    }
+  }
+}

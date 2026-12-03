@@ -1,0 +1,59 @@
+{
+  "as_of": "2026-11-30",
+  "seed": 42,
+  "expected_exceptions": {
+    "C-01": [
+      "ayu.permata",
+      "eka.lestari",
+      "joko.lestari2",
+      "nanda.setiawan2",
+      "putri.kurniawan2",
+      "sari.nugroho2"
+    ],
+    "C-02": [
+      "adi.santoso",
+      "bayu.saputra",
+      "eka.wijaya",
+      "intan.anggraini",
+      "joko.hidayat",
+      "joko.lestari",
+      "rina.hidayat",
+      "yoga.kurniawan"
+    ],
+    "C-03": [
+      "ayu.kurniawan",
+      "gilang.setiawan",
+      "gilang.utami",
+      "nanda.saputra",
+      "sari.permata"
+    ],
+    "C-04": [
+      "gilang.saputra",
+      "rina.setiawan",
+      "teguh.puspita"
+    ],
+    "C-05": [
+      "fitri.santoso",
+      "gilang.firmansyah",
+      "gilang.lestari",
+      "intan.setiawan",
+      "nur.lestari",
+      "wahyu.utami"
+    ],
+    "C-06": [
+      "magang.dewi",
+      "rudi.hartono",
+      "test.user",
+      "vendor.konsultan"
+    ],
+    "C-07": [
+      "admin.pengadaan",
+      "keuangan01",
+      "staf.umum"
+    ]
+  },
+  "post_termination_logon": [
+    "ayu.permata",
+    "sari.nugroho2"
+  ]
+}
