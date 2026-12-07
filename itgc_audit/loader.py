@@ -11,8 +11,15 @@ from pathlib import Path
 REQUIRED_COLUMNS = {
     "hr_pegawai.csv": {"employee_id", "nama_lengkap", "unit_kerja", "status", "tanggal_keluar"},
     "ad_users.csv": {
-        "SamAccountName", "DisplayName", "EmployeeID", "Department", "Enabled",
-        "WhenCreated", "LastLogonDate", "PasswordNeverExpires", "Description",
+        "SamAccountName",
+        "DisplayName",
+        "EmployeeID",
+        "Department",
+        "Enabled",
+        "WhenCreated",
+        "LastLogonDate",
+        "PasswordNeverExpires",
+        "Description",
     },
     "ad_group_members.csv": {"GroupName", "SamAccountName"},
 }
@@ -34,6 +41,9 @@ class DataQualityIssue:
     dataset: str
     rule: str
     detail: str
+    # Kunci data yang terdampak, mis. "emp:EMP10001" atau "acct:adi.pratama".
+    # Dipakai untuk menandai pengecualian yang perlu diverifikasi.
+    subjects: tuple[str, ...] = ()
 
 
 @dataclass
@@ -114,9 +124,9 @@ def validate_data_quality(
             seen.add(value)
         return sorted(dup)
 
-    for key, dataset, rows in (
-        ("employee_id", "hr_pegawai.csv", hr),
-        ("SamAccountName", "ad_users.csv", ad_users),
+    for key, dataset, rows, prefix in (
+        ("employee_id", "hr_pegawai.csv", hr, "emp"),
+        ("SamAccountName", "ad_users.csv", ad_users, "acct"),
     ):
         dup = duplicates(rows, key)
         if dup:
@@ -126,6 +136,7 @@ def validate_data_quality(
                     dataset,
                     "Unique key",
                     f"Nilai duplikat: {', '.join(dup[:10])}",
+                    tuple(f"{prefix}:{value}" for value in dup),
                 )
             )
 
@@ -139,6 +150,7 @@ def validate_data_quality(
                     "hr_pegawai.csv",
                     "Tanggal konsisten",
                     f"{row.get('employee_id', '-')}: tanggal_keluar sebelum tanggal_masuk",
+                    (f"emp:{row.get('employee_id', '')}",),
                 )
             )
 
@@ -152,6 +164,7 @@ def validate_data_quality(
                     "ad_users.csv",
                     "Tanggal konsisten",
                     f"{row.get('SamAccountName', '-')}: LastLogonDate sebelum WhenCreated",
+                    (f"acct:{row.get('SamAccountName', '')}",),
                 )
             )
 
@@ -180,6 +193,7 @@ def _parse_date_field(
     field: str,
     dataset: str,
     row_number: int,
+    record_key: str,
     quality_issues: list[DataQualityIssue],
 ) -> None:
     raw = row.get(field, "")
@@ -190,12 +204,15 @@ def _parse_date_field(
         row[field] = parse_datetime(raw)
     except ValueError:
         row[field] = None
+        row.setdefault("_invalid_fields", []).append(field)
         quality_issues.append(
             DataQualityIssue(
                 "Kritis",
                 dataset,
                 "Format tanggal",
-                f"Baris {row_number}: {field} memiliki nilai tidak valid {raw!r}",
+                f"{record_key} (baris {row_number} pada file): {field} bernilai {raw!r} tidak valid "
+                f"dan diperlakukan sebagai kosong",
+                (f"{'acct' if dataset == 'ad_users.csv' else 'emp'}:{record_key}",),
             )
         )
 
@@ -210,13 +227,15 @@ def load(data_dir: str | Path) -> AuditData:
     for row_number, row in enumerate(ad_users, 2):
         row["Enabled"] = parse_bool(row["Enabled"])
         row["PasswordNeverExpires"] = parse_bool(row["PasswordNeverExpires"])
-        _parse_date_field(row, "WhenCreated", "ad_users.csv", row_number, quality_issues)
-        _parse_date_field(row, "LastLogonDate", "ad_users.csv", row_number, quality_issues)
+        key = row["SamAccountName"]
+        _parse_date_field(row, "WhenCreated", "ad_users.csv", row_number, key, quality_issues)
+        _parse_date_field(row, "LastLogonDate", "ad_users.csv", row_number, key, quality_issues)
 
     hr = raw["hr_pegawai.csv"]
     for row_number, row in enumerate(hr, 2):
-        _parse_date_field(row, "tanggal_masuk", "hr_pegawai.csv", row_number, quality_issues)
-        _parse_date_field(row, "tanggal_keluar", "hr_pegawai.csv", row_number, quality_issues)
+        key = row["employee_id"]
+        _parse_date_field(row, "tanggal_masuk", "hr_pegawai.csv", row_number, key, quality_issues)
+        _parse_date_field(row, "tanggal_keluar", "hr_pegawai.csv", row_number, key, quality_issues)
 
     quality_issues.extend(validate_data_quality(hr, ad_users, raw["ad_group_members.csv"]))
 

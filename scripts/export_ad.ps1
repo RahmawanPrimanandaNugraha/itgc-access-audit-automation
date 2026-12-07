@@ -25,7 +25,7 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 function Format-Date($d) {
     if ($null -eq $d) { return "" }
-    return $d.ToString("yyyy-MM-dd HH:mm:ss")
+    return $d.ToString("yyyy-MM-dd HH:mm:ss", [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
 $props = "DisplayName", "EmployeeID", "Department", "Title", "Enabled", "WhenCreated",

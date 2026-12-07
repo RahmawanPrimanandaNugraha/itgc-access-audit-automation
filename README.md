@@ -1,10 +1,17 @@
 # ITGC Access Audit: Pengujian Pengendalian Akses Logis Berbasis Data
 
+[![tests](https://github.com/RahmawanPrimanandaNugraha/itgc-access-audit-automation/actions/workflows/tests.yml/badge.svg)](https://github.com/RahmawanPrimanandaNugraha/itgc-access-audit-automation/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
 Prototype alat bantu pemeriksaan ITGC untuk menguji **pengendalian akses logis** secara data-driven. Alurnya mengikuti pendekatan pemeriksaan berbasis bukti: meminta **data ekspor** dari entitas, merekonsiliasi akun Active Directory dengan data pegawai SDM, lalu menyusun **temuan pemeriksaan** lengkap dengan Kondisi, Kriteria, Sebab, Akibat, dan Rekomendasi.
 
 > Seluruh data di repositori ini **sintetis/fiktif**. Tidak ada data milik organisasi mana pun.
 
 **Lihat langsung hasilnya:** [`contoh_output/laporan_hasil_pengujian.md`](contoh_output/laporan_hasil_pengujian.md) (versi siap cetak: `laporan_hasil_pengujian.html`)
+
+![Ringkasan laporan hasil pengujian](docs/img/laporan_ringkasan.png)
 
 ---
 
@@ -62,21 +69,28 @@ python -m itgc_audit --data data --as-of 2026-11-30 --out output
 python -m unittest -v
 ```
 
-Contoh keluaran di terminal:
+Contoh keluaran di terminal (dataset demo isu kualitas data):
 
 ```
-  !! C-01  Akun pegawai yang telah keluar masih aktif                     6 / 146
-  !! C-02  Akun tidak aktif digunakan (dormant)                           8 / 140
+  !! C-01  Akun pegawai yang telah keluar masih aktif                     6 / 145
+  !! C-02  Akun tidak aktif digunakan (dormant)                           9 / 139
   ...
-Total pengecualian: 35
+Isu kualitas data: 2
+  [Kritis] ad_users.csv - Format tanggal: adi.saputra (baris 101 pada file): LastLogonDate bernilai '2026-99-99 25:61:61' tidak valid ...
+  [Kritis] hr_pegawai.csv - Unique key: Nilai duplikat: EMP10125
+  -> 2 pengecualian perlu verifikasi: C-02/adi.saputra, C-06/citra.hidayat
+
+Total pengecualian: 37
 ```
 
 ## Validasi akurasi
 
-Generator data menyisipkan anomali yang diketahui dan mencatatnya di `data/_ground_truth.json`. File ini **tidak dibaca oleh tool audit**. Unit test membuat data dengan 5 seed berbeda dan memastikan:
+Generator data menyisipkan anomali yang diketahui dan mencatatnya di `data/_ground_truth.json`. File ini **tidak dibaca oleh tool audit**. Sebanyak 21 unit test (dijalankan otomatis oleh GitHub Actions setiap push) membuat data dengan 5 seed berbeda dan memastikan:
 
 - setiap anomali terdeteksi (tidak ada *false negative*);
 - tidak ada akun normal yang ikut ditandai (tidak ada *false positive*);
+- pada dataset demo isu kualitas data, hanya pengecualian yang benar-benar terdampak yang ditandai *perlu verifikasi*;
+- config yang tidak valid ditolak dengan pesan error yang jelas;
 - perubahan sekecil apa pun pada file bukti mengubah hash SHA-256-nya;
 - file dengan kolom yang tidak lengkap ditolak.
 
@@ -84,21 +98,28 @@ Generator data menyisipkan anomali yang diketahui dan mencatatnya di `data/_grou
 
 [`scripts/export_ad.ps1`](scripts/export_ad.ps1) adalah skrip PowerShell **read-only** untuk mengekspor `ad_users.csv` dan `ad_group_members.csv` dari domain, termasuk anggota grup bersarang (*nested group*), dan mencetak hash file untuk serah terima bukti. Data pegawai (`hr_pegawai.csv`) diminta terpisah dari bagian SDM.
 
+> **Catatan pengujian:** `scripts/export_ad.ps1` belum diuji pada lingkungan Active Directory nyata.
+
 ## Struktur repositori
 
 ```
-├── config/audit_config.json     # parameter uji (ambang, grup privileged, matriks SoD)
-├── data/                        # contoh data sintetis
-├── contoh_output/               # contoh laporan dan kertas kerja
+├── .github/workflows/tests.yml  # lint + unit test otomatis setiap push
+├── config/audit_config.json     # parameter uji (ambang, grup privileged, matriks SoD, profil risiko)
+├── data/                        # contoh data sintetis (bersih)
+├── data_quality_demo/           # contoh data sintetis dengan isu kualitas data
+├── contoh_output/               # contoh laporan dan kertas kerja (termasuk data_quality_demo/)
+├── docs/                        # matriks prosedur, studi kasus, screenshot
 ├── itgc_audit/
 │   ├── loader.py                # memuat & memvalidasi data, register bukti SHA-256
-│   ├── checks.py                # 7 prosedur uji
+│   ├── checks.py                # 7 prosedur uji + penandaan pengecualian yang perlu verifikasi
 │   ├── catalog.py               # kriteria, sebab, akibat, rekomendasi per pengendalian
 │   └── report.py                # laporan Markdown/HTML dan kertas kerja CSV
 ├── scripts/
 │   ├── generate_data.py         # generator data sintetis + ground truth
 │   └── export_ad.ps1            # ekspor data dari Active Directory (read-only)
-└── tests/test_checks.py
+├── tests/test_checks.py
+├── pyproject.toml               # metadata proyek dan konfigurasi ruff
+└── CHANGELOG.md
 ```
 
 ## Batasan
@@ -107,12 +128,28 @@ Generator data menyisipkan anomali yang diketahui dan mencatatnya di `data/_grou
 - C-07 menggunakan pola nama/deskripsi sebagai indikator awal; status shared/generic perlu dikonfirmasi melalui owner, tujuan akun, dan bukti penggunaan.
 - Pengujian tidak mencakup log aktivitas aplikasi.
 - Service account dikecualikan dari uji akun pegawai dan perlu diuji tersendiri.
+- Isu kualitas data juga dapat **menyembunyikan** pengecualian (*false negative*). Contohnya, EmployeeID duplikat dapat membuat akun dinilai berdasarkan data pegawai yang salah. Karena itu, isu kualitas data yang kritis perlu diselesaikan bersama entitas, lalu pengujian dijalankan ulang.
 
-## Data quality checks
+## Kualitas data dan dampaknya terhadap temuan
 
-Loader memeriksa struktur data, kunci unik, format dan konsistensi tanggal, serta duplikasi membership. Tanggal yang tidak valid dicatat sebagai isu kualitas data dan tidak membuat seluruh proses audit berhenti. Isu kualitas data yang bersifat kritis perlu diselesaikan atau dipertimbangkan dampaknya sebelum hasil analisis digunakan sebagai dasar kesimpulan.
+Loader memeriksa struktur data, kunci unik, format dan konsistensi tanggal, serta duplikasi membership. Tanggal yang tidak valid dicatat sebagai isu kualitas data dan tidak membuat proses audit berhenti.
 
-Untuk melihat fitur ini pada demo, gunakan generator dengan flag `--quality-issues`. Fixture tersebut sengaja membuat satu EmployeeID duplikat dan satu tanggal AD invalid. Dataset normal tidak diubah.
+Isu kualitas data dapat menghasilkan temuan yang keliru. Karena itu, tool **menelusuri dampaknya** ke pengecualian:
+
+- Pengecualian pada akun atau EmployeeID yang memiliki isu data diberi tanda **perlu verifikasi**.
+- Akun yang EmployeeID-nya tidak ditemukan di SDM dicocokkan dengan nama pegawai sebagai kunci sekunder, untuk mendeteksi ID yang tidak sinkron.
+- Ringkasan laporan menampilkan peringatan, dan kertas kerja memuat kolom `catatan_verifikasi_kualitas_data`.
+
+Untuk melihatnya, jalankan dataset demo:
+
+```bash
+python scripts/generate_data.py --as-of 2026-11-30 --out data_quality_demo --quality-issues
+python -m itgc_audit --data data_quality_demo --as-of 2026-11-30 --out output/demo
+```
+
+Pada demo ini, EmployeeID duplikat membuat satu akun tampak *orphan* (C-06), dan tanggal login yang tidak valid membuat satu akun tampak *dormant* (C-02). Keduanya ditandai untuk diverifikasi, bukan langsung disimpulkan sebagai kelemahan pengendalian.
+
+![Pengecualian yang ditandai perlu verifikasi](docs/img/temuan_perlu_verifikasi.png)
 
 ## Rencana pengembangan
 

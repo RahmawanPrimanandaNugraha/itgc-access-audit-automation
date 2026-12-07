@@ -12,6 +12,7 @@
     ],
     "C-02": [
       "adi.santoso",
+      "adi.saputra",
       "bayu.saputra",
       "eka.wijaya",
       "intan.anggraini",
@@ -41,6 +42,7 @@
       "wahyu.utami"
     ],
     "C-06": [
+      "citra.hidayat",
       "magang.dewi",
       "rudi.hartono",
       "test.user",
@@ -55,5 +57,25 @@
   "post_termination_logon": [
     "ayu.permata",
     "sari.nugroho2"
+  ],
+  "needs_verification": {
+    "C-02": [
+      "adi.saputra"
+    ],
+    "C-06": [
+      "citra.hidayat"
+    ]
+  },
+  "data_quality_issues": [
+    {
+      "rule": "Unique key",
+      "dataset": "hr_pegawai.csv",
+      "subject": "EMP10125"
+    },
+    {
+      "rule": "Format tanggal",
+      "dataset": "ad_users.csv",
+      "subject": "adi.saputra"
+    }
   ]
 }

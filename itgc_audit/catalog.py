@@ -183,9 +183,7 @@ CATALOG: dict[str, ControlSpec] = {
             "ISO/IEC 27001:2022 Annex A 5.16 - Identity management.",
             "COBIT 2019 DSS05.04 - Manage identity and logical access.",
         ),
-        cause=(
-            "Kebiasaan operasional berbagi satu akun per bagian untuk kemudahan.",
-        ),
+        cause=("Kebiasaan operasional berbagi satu akun per bagian untuk kemudahan.",),
         effect=(
             "Transaksi dan perubahan data yang dilakukan melalui akun bersama tidak dapat ditelusuri ke pelaku sebenarnya, sehingga melemahkan jejak audit."
         ),

@@ -22,6 +22,7 @@ class ExceptionItem:
     unit: str
     detail: str
     escalate: bool = False  # tanda pengecualian yang perlu perhatian khusus
+    verify_note: str = ""  # diisi bila pengecualian mungkin dipengaruhi isu kualitas data
 
 
 @dataclass
@@ -40,6 +41,7 @@ class CheckResult:
 # Klasifikasi akun
 # ----------------------------------------------------------------------
 
+
 def is_service_account(user: dict, cfg: dict) -> bool:
     return any(user["SamAccountName"].lower().startswith(p) for p in cfg["service_account_prefixes"])
 
@@ -53,10 +55,7 @@ def is_generic_account(user: dict, cfg: dict) -> bool:
 
 
 def _enabled_users(data: AuditData, cfg: dict, include_service: bool = False) -> list[dict]:
-    return [
-        u for u in data.ad_users
-        if u["Enabled"] and (include_service or not is_service_account(u, cfg))
-    ]
+    return [u for u in data.ad_users if u["Enabled"] and (include_service or not is_service_account(u, cfg))]
 
 
 def _unit_of(user: dict, hr_by_id: dict) -> str:
@@ -71,6 +70,7 @@ def _fmt(d: datetime | None) -> str:
 # ----------------------------------------------------------------------
 # Prosedur uji
 # ----------------------------------------------------------------------
+
 
 def check_terminated_enabled(data: AuditData, cfg: dict, as_of: date) -> CheckResult:
     """C-01: akun aktif milik pegawai yang menurut SDM sudah keluar."""
@@ -89,7 +89,9 @@ def check_terminated_enabled(data: AuditData, cfg: dict, as_of: date) -> CheckRe
             days = (last - left).days
             detail += f" - INDIKASI LastLogonDate {days} HARI SETELAH TANGGAL KELUAR"
         result.exceptions.append(
-            ExceptionItem(u["SamAccountName"], u["DisplayName"], emp["unit_kerja"], detail, escalate=used_after)
+            ExceptionItem(
+                u["SamAccountName"], u["DisplayName"], emp["unit_kerja"], detail, escalate=used_after
+            )
         )
     return result
 
@@ -100,7 +102,8 @@ def check_dormant(data: AuditData, cfg: dict, as_of: date) -> CheckResult:
     limit = cfg["dormant_days"]
     cutoff = datetime.combine(as_of, datetime.min.time()) - timedelta(days=limit)
     population = [
-        u for u in _enabled_users(data, cfg)
+        u
+        for u in _enabled_users(data, cfg)
         if u["EmployeeID"] in hr and hr[u["EmployeeID"]]["status"].lower() == "aktif"
     ]
     result = CheckResult("C-02", len(population), "akun aktif milik pegawai berstatus aktif")
@@ -110,16 +113,26 @@ def check_dormant(data: AuditData, cfg: dict, as_of: date) -> CheckResult:
             created = u["WhenCreated"]
             if created and created < cutoff:
                 age = (as_of - created.date()).days
-                result.exceptions.append(ExceptionItem(
-                    u["SamAccountName"], u["DisplayName"], _unit_of(u, hr),
-                    f"Tidak pernah login sejak dibuat {_fmt(created)} ({age} hari)",
-                ))
+                if "LastLogonDate" in u.get("_invalid_fields", []):
+                    detail = (
+                        f"LastLogonDate tidak valid di data sumber; penggunaan akun sejak dibuat "
+                        f"{_fmt(created)} ({age} hari) tidak dapat dipastikan"
+                    )
+                else:
+                    detail = f"Tidak pernah login sejak dibuat {_fmt(created)} ({age} hari)"
+                result.exceptions.append(
+                    ExceptionItem(u["SamAccountName"], u["DisplayName"], _unit_of(u, hr), detail)
+                )
         elif last < cutoff:
             idle = (as_of - last.date()).days
-            result.exceptions.append(ExceptionItem(
-                u["SamAccountName"], u["DisplayName"], _unit_of(u, hr),
-                f"Login terakhir {_fmt(last)} ({idle} hari, batas {limit} hari)",
-            ))
+            result.exceptions.append(
+                ExceptionItem(
+                    u["SamAccountName"],
+                    u["DisplayName"],
+                    _unit_of(u, hr),
+                    f"Login terakhir {_fmt(last)} ({idle} hari, batas {limit} hari)",
+                )
+            )
     return result
 
 
@@ -130,9 +143,14 @@ def check_password_never_expires(data: AuditData, cfg: dict, as_of: date) -> Che
     result = CheckResult("C-03", len(population), "akun pengguna aktif (di luar service account)")
     for u in population:
         if u["PasswordNeverExpires"]:
-            result.exceptions.append(ExceptionItem(
-                u["SamAccountName"], u["DisplayName"], _unit_of(u, hr), "PasswordNeverExpires = True",
-            ))
+            result.exceptions.append(
+                ExceptionItem(
+                    u["SamAccountName"],
+                    u["DisplayName"],
+                    _unit_of(u, hr),
+                    "PasswordNeverExpires = True",
+                )
+            )
     return result
 
 
@@ -143,7 +161,8 @@ def check_privileged_outside_it(data: AuditData, cfg: dict, as_of: date) -> Chec
     allowed = set(cfg["privileged_allowed_units"])
     groups = data.groups_by_user
     population = [
-        u for u in _enabled_users(data, cfg, include_service=True)
+        u
+        for u in _enabled_users(data, cfg, include_service=True)
         if groups.get(u["SamAccountName"], set()) & privileged
     ]
     result = CheckResult("C-04", len(population), "akun aktif anggota grup privileged")
@@ -151,9 +170,14 @@ def check_privileged_outside_it(data: AuditData, cfg: dict, as_of: date) -> Chec
         unit = _unit_of(u, hr)
         if unit not in allowed:
             member_of = ", ".join(sorted(groups[u["SamAccountName"]] & privileged))
-            result.exceptions.append(ExceptionItem(
-                u["SamAccountName"], u["DisplayName"], unit, f"Anggota {member_of}",
-            ))
+            result.exceptions.append(
+                ExceptionItem(
+                    u["SamAccountName"],
+                    u["DisplayName"],
+                    unit,
+                    f"Anggota {member_of}",
+                )
+            )
     return result
 
 
@@ -163,10 +187,13 @@ def check_segregation_of_duties(data: AuditData, cfg: dict, as_of: date) -> Chec
     groups = data.groups_by_user
     sod_groups = {g for rule in cfg["sod_conflicts"] for g in rule["groups"]}
     population = [
-        u for u in _enabled_users(data, cfg, include_service=True)
+        u
+        for u in _enabled_users(data, cfg, include_service=True)
         if groups.get(u["SamAccountName"], set()) & sod_groups
     ]
-    result = CheckResult("C-05", len(population), "akun aktif yang memiliki akses aplikasi keuangan/pengadaan")
+    result = CheckResult(
+        "C-05", len(population), "akun aktif yang memiliki akses aplikasi keuangan/pengadaan"
+    )
     for u in population:
         held = groups[u["SamAccountName"]]
         conflicts = [
@@ -175,9 +202,14 @@ def check_segregation_of_duties(data: AuditData, cfg: dict, as_of: date) -> Chec
             if set(rule["groups"]) <= held
         ]
         if conflicts:
-            result.exceptions.append(ExceptionItem(
-                u["SamAccountName"], u["DisplayName"], _unit_of(u, hr), "; ".join(conflicts),
-            ))
+            result.exceptions.append(
+                ExceptionItem(
+                    u["SamAccountName"],
+                    u["DisplayName"],
+                    _unit_of(u, hr),
+                    "; ".join(conflicts),
+                )
+            )
     return result
 
 
@@ -196,9 +228,14 @@ def check_orphan_accounts(data: AuditData, cfg: dict, as_of: date) -> CheckResul
             detail = f"EmployeeID {emp_id} tidak ditemukan di data SDM"
         else:
             continue
-        result.exceptions.append(ExceptionItem(
-            u["SamAccountName"], u["DisplayName"], u.get("Department") or "-", detail,
-        ))
+        result.exceptions.append(
+            ExceptionItem(
+                u["SamAccountName"],
+                u["DisplayName"],
+                u.get("Department") or "-",
+                detail,
+            )
+        )
     return result
 
 
@@ -213,9 +250,14 @@ def check_generic_accounts(data: AuditData, cfg: dict, as_of: date) -> CheckResu
             detail = "Terindikasi akun bersama/generik berdasarkan pola nama/deskripsi"
             if held:
                 detail += f"; akses: {', '.join(held)}"
-            result.exceptions.append(ExceptionItem(
-                u["SamAccountName"], u["DisplayName"], u.get("Department") or "-", detail,
-            ))
+            result.exceptions.append(
+                ExceptionItem(
+                    u["SamAccountName"],
+                    u["DisplayName"],
+                    u.get("Department") or "-",
+                    detail,
+                )
+            )
     return result
 
 
@@ -230,5 +272,52 @@ ALL_CHECKS = [
 ]
 
 
+def annotate_data_quality(results: list[CheckResult], data: AuditData) -> None:
+    """
+    Tandai pengecualian yang mungkin dipengaruhi isu kualitas data.
+
+    Pengecualian tetap dilaporkan, tetapi diberi catatan "perlu verifikasi" agar
+    tidak langsung disimpulkan sebagai kelemahan pengendalian. Selain kunci yang
+    terdampak langsung, akun tanpa EmployeeID yang valid dicocokkan ke data SDM
+    memakai nama sebagai kunci sekunder.
+    """
+    affected: dict[str, list[str]] = {}
+    for issue in data.quality_issues:
+        for subject in issue.subjects:
+            affected.setdefault(subject, []).append(issue.rule)
+    users = {u["SamAccountName"]: u for u in data.ad_users}
+    hr = data.hr_by_id
+    hr_by_name: dict[str, list[dict]] = {}
+    for row in data.hr:
+        hr_by_name.setdefault(row.get("nama_lengkap", "").strip().lower(), []).append(row)
+
+    for result in results:
+        for item in result.exceptions:
+            user = users.get(item.account, {})
+            emp_id = user.get("EmployeeID", "")
+            notes = []
+            if f"acct:{item.account}" in affected:
+                rules = ", ".join(sorted(set(affected[f"acct:{item.account}"])))
+                notes.append(
+                    f"data akun ini memiliki isu kualitas data ({rules}); hasil uji dapat terpengaruh"
+                )
+            if emp_id and f"emp:{emp_id}" in affected:
+                notes.append(f"EmployeeID {emp_id} memiliki isu kualitas data di data SDM")
+            if emp_id and emp_id not in hr:
+                matches = hr_by_name.get(user.get("DisplayName", "").strip().lower(), [])
+                if len(matches) == 1:
+                    other = matches[0]["employee_id"]
+                    note = (
+                        f"nama cocok dengan pegawai {other} di data SDM; kemungkinan EmployeeID tidak "
+                        f"sinkron antara AD dan SDM"
+                    )
+                    if f"emp:{other}" in affected:
+                        note += f" (EmployeeID {other} terduplikasi di data SDM)"
+                    notes.append(note)
+            item.verify_note = "; ".join(notes)
+
+
 def run_all(data: AuditData, cfg: dict, as_of: date) -> list[CheckResult]:
-    return [check(data, cfg, as_of) for check in ALL_CHECKS]
+    results = [check(data, cfg, as_of) for check in ALL_CHECKS]
+    annotate_data_quality(results, data)
+    return results

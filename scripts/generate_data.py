@@ -26,16 +26,62 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 FIRST_NAMES = [
-    "Adi", "Ayu", "Bagus", "Bayu", "Citra", "Dewi", "Dimas", "Eka", "Fajar", "Fitri",
-    "Gilang", "Hana", "Indra", "Intan", "Joko", "Kartika", "Lestari", "Maya", "Nanda",
-    "Nur", "Putri", "Rizki", "Rina", "Sari", "Teguh", "Tika", "Wahyu", "Wulan", "Yoga", "Yuni",
+    "Adi",
+    "Ayu",
+    "Bagus",
+    "Bayu",
+    "Citra",
+    "Dewi",
+    "Dimas",
+    "Eka",
+    "Fajar",
+    "Fitri",
+    "Gilang",
+    "Hana",
+    "Indra",
+    "Intan",
+    "Joko",
+    "Kartika",
+    "Lestari",
+    "Maya",
+    "Nanda",
+    "Nur",
+    "Putri",
+    "Rizki",
+    "Rina",
+    "Sari",
+    "Teguh",
+    "Tika",
+    "Wahyu",
+    "Wulan",
+    "Yoga",
+    "Yuni",
 ]
 LAST_NAMES = [
-    "Pratama", "Saputra", "Wijaya", "Lestari", "Hidayat", "Kurniawan", "Santoso", "Permata",
-    "Nugroho", "Rahayu", "Setiawan", "Utami", "Firmansyah", "Puspita", "Hakim", "Anggraini",
+    "Pratama",
+    "Saputra",
+    "Wijaya",
+    "Lestari",
+    "Hidayat",
+    "Kurniawan",
+    "Santoso",
+    "Permata",
+    "Nugroho",
+    "Rahayu",
+    "Setiawan",
+    "Utami",
+    "Firmansyah",
+    "Puspita",
+    "Hakim",
+    "Anggraini",
 ]
 DEPARTMENTS = {
-    "Keuangan": ["Staf Keuangan", "Bendahara Pengeluaran", "Verifikator Keuangan", "Kepala Subbagian Keuangan"],
+    "Keuangan": [
+        "Staf Keuangan",
+        "Bendahara Pengeluaran",
+        "Verifikator Keuangan",
+        "Kepala Subbagian Keuangan",
+    ],
     "Pengadaan": ["Staf Pengadaan", "Pejabat Pengadaan", "Pokja Pemilihan"],
     "Teknologi Informasi": ["Administrator Sistem", "Pranata Komputer", "Analis Jaringan"],
     "SDM": ["Analis SDM", "Staf Kepegawaian"],
@@ -83,9 +129,18 @@ def generate(as_of: date, seed: int = 42, include_quality_issues: bool = False) 
     hr_rows: list[dict] = []
     ad_rows: list[dict] = []
     members: list[tuple[str, str]] = []
-    truth: dict[str, list[str]] = {k: [] for k in [
-        "C-01", "C-02", "C-03", "C-04", "C-05", "C-06", "C-07",
-    ]}
+    truth: dict[str, list[str]] = {
+        k: []
+        for k in [
+            "C-01",
+            "C-02",
+            "C-03",
+            "C-04",
+            "C-05",
+            "C-06",
+            "C-07",
+        ]
+    }
     truth_post_termination_logon: list[str] = []
 
     # ------------------------------------------------------------------
@@ -98,11 +153,19 @@ def generate(as_of: date, seed: int = 42, include_quality_issues: bool = False) 
         title = rng.choice(DEPARTMENTS[dept])
         emp_id = f"EMP{10001 + i}"
         hire = as_of - timedelta(days=rng.randint(200, 4000))
-        employees.append({
-            "employee_id": emp_id, "full_name": f"{first} {last}", "first": first, "last": last,
-            "department": dept, "job_title": title, "hire_date": hire,
-            "status": "Aktif", "termination_date": None,
-        })
+        employees.append(
+            {
+                "employee_id": emp_id,
+                "full_name": f"{first} {last}",
+                "first": first,
+                "last": last,
+                "department": dept,
+                "job_title": title,
+                "hire_date": hire,
+                "status": "Aktif",
+                "termination_date": None,
+            }
+        )
 
     # Sebagian pegawai sudah keluar (resign/pensiun/mutasi) dan akunnya sudah dinonaktifkan dengan benar
     for emp in rng.sample(employees, 14):
@@ -119,19 +182,21 @@ def generate(as_of: date, seed: int = 42, include_quality_issues: bool = False) 
         else:
             last_logon = at_office_hours(rng, as_of - timedelta(days=rng.randint(0, 25)))
             enabled = True
-        ad_rows.append({
-            "SamAccountName": sam,
-            "DisplayName": emp["full_name"],
-            "EmployeeID": emp["employee_id"],
-            "Department": emp["department"],
-            "Title": emp["job_title"],
-            "Enabled": enabled,
-            "WhenCreated": fmt_dt(at_office_hours(rng, emp["hire_date"])),
-            "LastLogonDate": fmt_dt(last_logon),
-            "PasswordLastSet": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(1, 80)))),
-            "PasswordNeverExpires": False,
-            "Description": "",
-        })
+        ad_rows.append(
+            {
+                "SamAccountName": sam,
+                "DisplayName": emp["full_name"],
+                "EmployeeID": emp["employee_id"],
+                "Department": emp["department"],
+                "Title": emp["job_title"],
+                "Enabled": enabled,
+                "WhenCreated": fmt_dt(at_office_hours(rng, emp["hire_date"])),
+                "LastLogonDate": fmt_dt(last_logon),
+                "PasswordLastSet": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(1, 80)))),
+                "PasswordNeverExpires": False,
+                "Description": "",
+            }
+        )
         members.append(("All-Staff", sam))
         members.append((DEPT_GROUP[emp["department"]], sam))
 
@@ -145,7 +210,7 @@ def generate(as_of: date, seed: int = 42, include_quality_issues: bool = False) 
     it = [e for e in active if e["department"] == "Teknologi Informasi"]
     for e in fin[: len(fin) // 2]:
         members.append(("FIN-Pembayaran-Input", e["sam"]))
-    for e in fin[len(fin) // 2:]:
+    for e in fin[len(fin) // 2 :]:
         members.append(("FIN-Pembayaran-Approve", e["sam"]))
     for e in proc:
         members.append(("PROC-Vendor-Master", e["sam"]))
@@ -158,14 +223,21 @@ def generate(as_of: date, seed: int = 42, include_quality_issues: bool = False) 
         ("svc_sql_keuangan", "Service account - SQL Server aplikasi keuangan | Pemilik: Unit TI"),
         ("svc_scanner", "Service account - Scan to folder | Pemilik: Unit Umum"),
     ]:
-        ad_rows.append({
-            "SamAccountName": svc, "DisplayName": svc, "EmployeeID": "", "Department": "Teknologi Informasi",
-            "Title": "", "Enabled": True,
-            "WhenCreated": fmt_dt(at_office_hours(rng, as_of - timedelta(days=900))),
-            "LastLogonDate": fmt_dt(at_office_hours(rng, as_of - timedelta(days=1))),
-            "PasswordLastSet": fmt_dt(at_office_hours(rng, as_of - timedelta(days=200))),
-            "PasswordNeverExpires": True, "Description": desc,
-        })
+        ad_rows.append(
+            {
+                "SamAccountName": svc,
+                "DisplayName": svc,
+                "EmployeeID": "",
+                "Department": "Teknologi Informasi",
+                "Title": "",
+                "Enabled": True,
+                "WhenCreated": fmt_dt(at_office_hours(rng, as_of - timedelta(days=900))),
+                "LastLogonDate": fmt_dt(at_office_hours(rng, as_of - timedelta(days=1))),
+                "PasswordLastSet": fmt_dt(at_office_hours(rng, as_of - timedelta(days=200))),
+                "PasswordNeverExpires": True,
+                "Description": desc,
+            }
+        )
 
     # Penanda agar satu akun hanya menerima satu jenis anomali (ground truth bersih)
     tainted: set[str] = set()
@@ -212,7 +284,9 @@ def generate(as_of: date, seed: int = 42, include_quality_issues: bool = False) 
 
     # C-04: pegawai non-TI menjadi anggota grup privileged
     non_it = [e for e in active if e["department"] != "Teknologi Informasi"]
-    for emp, grp in zip(pick(non_it, 3), ["Domain Admins", "Domain Admins", "Enterprise Admins"]):
+    for emp, grp in zip(
+        pick(non_it, 3), ["Domain Admins", "Domain Admins", "Enterprise Admins"], strict=True
+    ):
         members.append((grp, emp["sam"]))
         truth["C-04"].append(emp["sam"])
 
@@ -228,59 +302,98 @@ def generate(as_of: date, seed: int = 42, include_quality_issues: bool = False) 
 
     # C-06: akun yang tidak dapat ditelusuri ke data pegawai (orphan)
     orphan_specs = [
-        ("rudi.hartono", "Rudi Hartono", "EMP19931", "Keuangan"),   # EmployeeID tidak ada di HR
+        ("rudi.hartono", "Rudi Hartono", "EMP19931", "Keuangan"),  # EmployeeID tidak ada di HR
         ("vendor.konsultan", "Konsultan Aplikasi", "", "Teknologi Informasi"),
         ("magang.dewi", "Dewi (Magang 2025)", "", "Umum"),
         ("test.user", "Test User", "", "Teknologi Informasi"),
     ]
     for sam, display, emp_id, dept in orphan_specs:
-        ad_rows.append({
-            "SamAccountName": sam, "DisplayName": display, "EmployeeID": emp_id, "Department": dept,
-            "Title": "", "Enabled": True,
-            "WhenCreated": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(100, 700)))),
-            "LastLogonDate": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(1, 30)))),
-            "PasswordLastSet": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(5, 60)))),
-            "PasswordNeverExpires": False, "Description": "",
-        })
+        ad_rows.append(
+            {
+                "SamAccountName": sam,
+                "DisplayName": display,
+                "EmployeeID": emp_id,
+                "Department": dept,
+                "Title": "",
+                "Enabled": True,
+                "WhenCreated": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(100, 700)))),
+                "LastLogonDate": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(1, 30)))),
+                "PasswordLastSet": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(5, 60)))),
+                "PasswordNeverExpires": False,
+                "Description": "",
+            }
+        )
         members.append(("All-Staff", sam))
         truth["C-06"].append(sam)
 
     # C-07: akun bersama / generik yang tidak melekat pada individu
     for sam, dept in [("keuangan01", "Keuangan"), ("admin.pengadaan", "Pengadaan"), ("staf.umum", "Umum")]:
-        ad_rows.append({
-            "SamAccountName": sam, "DisplayName": sam, "EmployeeID": "", "Department": dept,
-            "Title": "", "Enabled": True,
-            "WhenCreated": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(300, 1500)))),
-            "LastLogonDate": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(0, 10)))),
-            "PasswordLastSet": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(5, 60)))),
-            "PasswordNeverExpires": False, "Description": "Akun bersama bagian",
-        })
+        ad_rows.append(
+            {
+                "SamAccountName": sam,
+                "DisplayName": sam,
+                "EmployeeID": "",
+                "Department": dept,
+                "Title": "",
+                "Enabled": True,
+                "WhenCreated": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(300, 1500)))),
+                "LastLogonDate": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(0, 10)))),
+                "PasswordLastSet": fmt_dt(at_office_hours(rng, as_of - timedelta(days=rng.randint(5, 60)))),
+                "PasswordNeverExpires": False,
+                "Description": "Akun bersama bagian",
+            }
+        )
         members.append(("All-Staff", sam))
         members.append((DEPT_GROUP[dept], sam))
         truth["C-07"].append(sam)
     members.append(("FIN-Pembayaran-Input", "keuangan01"))
 
+    # ------------------------------------------------------------------
+    # 3. (Opsional) fixture isu kualitas data untuk demo.
+    #    Dipilih dari akun normal agar dampaknya terhadap hasil dapat diprediksi:
+    #    - EmployeeID duplikat di SDM  -> satu akun tampak orphan (C-06) padahal pegawainya ada
+    #    - LastLogonDate tidak valid  -> akun tampak tidak pernah login (C-02) padahal aktif
+    #    Kedua pengecualian palsu ini harus ditandai "perlu verifikasi" oleh tool.
+    # ------------------------------------------------------------------
+    needs_verification: dict[str, list[str]] = {}
+    dq_truth: list[dict] = []
+    dup_source = dup_target = None
+    if include_quality_issues:
+        name_count: dict[str, int] = {}
+        for e in employees:
+            name_count[e["full_name"]] = name_count.get(e["full_name"], 0) + 1
+        safe = [
+            e
+            for e in active
+            if e["department"] in ("SDM", "Umum", "Perencanaan") and name_count[e["full_name"]] == 1
+        ]
+        dup_source, dup_target, bad_date = pick(safe, 3)
+        ad_by_sam[bad_date["sam"]]["LastLogonDate"] = "2026-99-99 25:61:61"
+        truth["C-02"].append(bad_date["sam"])
+        truth["C-06"].append(dup_target["sam"])
+        needs_verification = {"C-02": [bad_date["sam"]], "C-06": [dup_target["sam"]]}
+        dq_truth = [
+            {"rule": "Unique key", "dataset": "hr_pegawai.csv", "subject": dup_source["employee_id"]},
+            {"rule": "Format tanggal", "dataset": "ad_users.csv", "subject": bad_date["sam"]},
+        ]
+
     for emp in employees:
-        hr_rows.append({
-            "employee_id": emp["employee_id"],
-            "nama_lengkap": emp["full_name"],
-            "unit_kerja": emp["department"],
-            "jabatan": emp["job_title"],
-            "status": emp["status"],
-            "tanggal_masuk": fmt_d(emp["hire_date"]),
-            "tanggal_keluar": fmt_d(emp["termination_date"]),
-        })
+        hr_rows.append(
+            {
+                "employee_id": emp["employee_id"],
+                "nama_lengkap": emp["full_name"],
+                "unit_kerja": emp["department"],
+                "jabatan": emp["job_title"],
+                "status": emp["status"],
+                "tanggal_masuk": fmt_d(emp["hire_date"]),
+                "tanggal_keluar": fmt_d(emp["termination_date"]),
+            }
+        )
+        if emp is dup_target:
+            hr_rows[-1]["employee_id"] = dup_source["employee_id"]  # salah input ID di SDM
 
     rng.shuffle(ad_rows)
     member_rows = [{"GroupName": g, "SamAccountName": s} for g, s in sorted(set(members))]
-
-    if include_quality_issues:
-        # Fixture demo: masalah kualitas data sengaja dibuat terpisah dari dataset normal.
-        # Satu EmployeeID diduplikasi dan satu tanggal AD dibuat invalid.
-        if len(hr_rows) >= 2:
-            hr_rows[1]["employee_id"] = hr_rows[0]["employee_id"]
-        if ad_rows:
-            ad_rows[0]["LastLogonDate"] = "2026-99-99 25:61:61"
 
     return {
         "hr": hr_rows,
@@ -291,6 +404,8 @@ def generate(as_of: date, seed: int = 42, include_quality_issues: bool = False) 
             "seed": seed,
             "expected_exceptions": {k: sorted(v) for k, v in truth.items()},
             "post_termination_logon": sorted(truth_post_termination_logon),
+            "needs_verification": {k: sorted(v) for k, v in needs_verification.items()},
+            "data_quality_issues": dq_truth,
         },
     }
 
@@ -307,7 +422,9 @@ def main() -> None:
     parser.add_argument("--as-of", default=date.today().isoformat(), help="Tanggal posisi data (YYYY-MM-DD)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", default="data", help="Folder output")
-    parser.add_argument("--quality-issues", action="store_true", help="Sisipkan fixture masalah kualitas data untuk demo")
+    parser.add_argument(
+        "--quality-issues", action="store_true", help="Sisipkan fixture masalah kualitas data untuk demo"
+    )
     args = parser.parse_args()
 
     as_of = date.fromisoformat(args.as_of)

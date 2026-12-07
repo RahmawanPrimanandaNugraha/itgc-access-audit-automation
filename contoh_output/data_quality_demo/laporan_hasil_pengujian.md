@@ -2,23 +2,25 @@
 
 **Entitas:** Dinas Contoh Kabupaten Fiktif (data sintetis)  
 **Posisi data:** 30 November 2026  
-**Tanggal pengujian:** 03-12-2026 08:46  
+**Tanggal pengujian:** 07-12-2026 16:35
 
 > Dokumen ini adalah simulasi untuk keperluan portofolio. Seluruh data bersifat sintetis/fiktif.
 
 ## 1. Ringkasan Hasil
 
-Dari 7 pengendalian yang diuji, **7 pengendalian** memiliki pengecualian dengan total **36 pengecualian**.
+Dari 7 pengendalian yang diuji, **7 pengendalian** memiliki pengecualian dengan total **37 pengecualian**.
 
 | ID | Pengendalian yang diuji | Risiko | Populasi | Pengecualian | Hasil |
 |---|---|---|---:|---:|---|
 | C-01 | Hak akses pegawai yang telah keluar dicabut tepat waktu. | Tinggi | 145 | 6 | **Perlu perbaikan** |
-| C-02 | Akun yang tidak digunakan dalam jangka waktu tertentu ditinjau dan dinonaktifkan. | Sedang | 139 | 8 | **Perlu perbaikan** |
+| C-02 | Akun yang tidak digunakan dalam jangka waktu tertentu ditinjau dan dinonaktifkan. | Sedang | 139 | 9 | **Perlu perbaikan** (1 perlu verifikasi) |
 | C-03 | Seluruh akun pengguna mengikuti kebijakan masa berlaku password. | Sedang | 153 | 5 | **Perlu perbaikan** |
 | C-04 | Hak akses istimewa (privileged) dibatasi sesuai kebutuhan tugas. | Tinggi | 6 | 3 | **Perlu perbaikan** |
 | C-05 | Fungsi yang saling bertentangan tidak dipegang oleh satu orang. | Tinggi | 68 | 6 | **Perlu perbaikan** |
-| C-06 | Setiap akun dapat ditelusuri ke pemilik yang sah. | Sedang | 153 | 5 | **Perlu perbaikan** |
+| C-06 | Setiap akun dapat ditelusuri ke pemilik yang sah. | Sedang | 153 | 5 | **Perlu perbaikan** (1 perlu verifikasi) |
 | C-07 | Setiap pengguna menggunakan akun individual. | Sedang | 153 | 3 | **Perlu perbaikan** |
+
+> **Perhatian:** terdapat 2 isu kualitas data pada data yang diterima (lihat bagian 6). 2 pengecualian ditandai *perlu verifikasi* karena kemungkinan dipengaruhi isu tersebut.
 
 ## 2. Ruang Lingkup dan Metodologi
 
@@ -33,8 +35,8 @@ Pengujian dilakukan secara *data-driven* atas data ekspor yang diterima dari ent
 
 | File | Jumlah baris | Ukuran (byte) | SHA-256 |
 |---|---:|---:|---|
-| hr_pegawai.csv | 160 | 11201 | `826ad69118e1cdbc508736c6c4d20a6ca5c37e29b2128e467b0240d88adc3808` |
-| ad_users.csv | 170 | 23264 | `8dcbf3fa68607fb3777b39c77532897092bd4a2313620b59f7baf6ce985c60b8` |
+| hr_pegawai.csv | 160 | 11201 | `d0ea70e897a337da5f680d96fa4d4f6dc1c6125ff1d1a3b8b0961e783a7cf8b6` |
+| ad_users.csv | 170 | 23264 | `be74339fda47827e38862710caf07021141a76044794c6ba56e3687dc6f1f0ae` |
 | ad_group_members.csv | 410 | 11415 | `55e41019db209ea17101c3863e720981dfa07ee39c4a5dbc682080ba89ce3179` |
 
 ## 3. Matriks Prosedur Pengujian
@@ -71,7 +73,7 @@ Penilaian risiko pada simulasi ini menggunakan Likelihood × Impact dengan skala
 
 **Kondisi**
 
-Hasil pengujian atas 145 akun aktif yang terhubung ke data pegawai SDM per 30 November 2026 menunjukkan 6 akun (4,1%) tidak sesuai dengan pengendalian yang diharapkan: hak akses pegawai yang telah keluar dicabut tepat waktu. Dari jumlah tersebut, 2 akun memiliki LastLogonDate yang tercatat setelah tanggal pegawai keluar (sari.nugroho2, ayu.permata). Kondisi ini merupakan indikasi yang perlu ditelusuri lebih lanjut dengan log autentikasi.
+Hasil pengujian atas 145 akun aktif yang terhubung ke data pegawai SDM per 30 November 2026 menunjukkan 6 akun (4,1%) tidak sesuai dengan pengendalian yang diharapkan: hak akses pegawai yang telah keluar dicabut tepat waktu. Dari jumlah tersebut, 2 akun memiliki LastLogonDate yang tercatat setelah tanggal pegawai keluar (ayu.permata, sari.nugroho2). Kondisi ini merupakan indikasi yang perlu ditelusuri lebih lanjut dengan log autentikasi.
 
 **Kriteria**
 
@@ -107,11 +109,11 @@ Direkomendasikan kepada Kepala Entitas agar menginstruksikan unit terkait untuk:
 
 | No | Akun | Nama | Unit | Keterangan |
 |---:|---|---|---|---|
-| 1 | `putri.kurniawan2` | Putri Kurniawan | Umum | Keluar 18-08-2026; LastLogonDate tercatat tidak pernah |
+| 1 | `nanda.setiawan2` | Nanda Setiawan | Perencanaan | Keluar 04-07-2026; LastLogonDate tercatat 02-07-2026 |
 | 2 | `eka.lestari` | Eka Lestari | Pengadaan | Keluar 01-10-2026; LastLogonDate tercatat 29-09-2026 |
-| 3 | `sari.nugroho2` | Sari Nugroho | Teknologi Informasi | **Keluar 11-09-2026; LastLogonDate tercatat 28-11-2026 - INDIKASI LastLogonDate 78 HARI SETELAH TANGGAL KELUAR** |
-| 4 | `nanda.setiawan2` | Nanda Setiawan | Perencanaan | Keluar 04-07-2026; LastLogonDate tercatat 02-07-2026 |
-| 5 | `ayu.permata` | Ayu Permata | Umum | **Keluar 03-07-2026; LastLogonDate tercatat 23-11-2026 - INDIKASI LastLogonDate 143 HARI SETELAH TANGGAL KELUAR** |
+| 3 | `putri.kurniawan2` | Putri Kurniawan | Umum | Keluar 18-08-2026; LastLogonDate tercatat 16-08-2026 |
+| 4 | `ayu.permata` | Ayu Permata | Umum | **Keluar 03-07-2026; LastLogonDate tercatat 23-11-2026 - INDIKASI LastLogonDate 143 HARI SETELAH TANGGAL KELUAR** |
+| 5 | `sari.nugroho2` | Sari Nugroho | Teknologi Informasi | **Keluar 11-09-2026; LastLogonDate tercatat 28-11-2026 - INDIKASI LastLogonDate 78 HARI SETELAH TANGGAL KELUAR** |
 | 6 | `joko.lestari2` | Joko Lestari | Keuangan | Keluar 26-08-2026; LastLogonDate tercatat 24-08-2026 |
 
 ### 5.2 [C-04] Hak akses administrator diberikan kepada pegawai di luar Unit TI
@@ -201,10 +203,10 @@ Direkomendasikan kepada Kepala Entitas agar menginstruksikan unit terkait untuk:
 
 | No | Akun | Nama | Unit | Keterangan |
 |---:|---|---|---|---|
-| 1 | `gilang.lestari` | Gilang Lestari | Keuangan | FIN-Pembayaran-Input + FIN-Pembayaran-Approve (Menginput sekaligus menyetujui pembayaran) |
-| 2 | `intan.setiawan` | Intan Setiawan | Keuangan | FIN-Pembayaran-Input + FIN-Pembayaran-Approve (Menginput sekaligus menyetujui pembayaran) |
-| 3 | `gilang.firmansyah` | Gilang Firmansyah | Keuangan | FIN-Pembayaran-Input + FIN-Pembayaran-Approve (Menginput sekaligus menyetujui pembayaran) |
-| 4 | `nur.lestari` | Nur Lestari | Pengadaan | PROC-Vendor-Master + FIN-Pembayaran-Input (Mengelola data master vendor sekaligus menginput pembayaran ke vendor) |
+| 1 | `nur.lestari` | Nur Lestari | Pengadaan | PROC-Vendor-Master + FIN-Pembayaran-Input (Mengelola data master vendor sekaligus menginput pembayaran ke vendor) |
+| 2 | `gilang.lestari` | Gilang Lestari | Keuangan | FIN-Pembayaran-Input + FIN-Pembayaran-Approve (Menginput sekaligus menyetujui pembayaran) |
+| 3 | `intan.setiawan` | Intan Setiawan | Keuangan | FIN-Pembayaran-Input + FIN-Pembayaran-Approve (Menginput sekaligus menyetujui pembayaran) |
+| 4 | `gilang.firmansyah` | Gilang Firmansyah | Keuangan | FIN-Pembayaran-Input + FIN-Pembayaran-Approve (Menginput sekaligus menyetujui pembayaran) |
 | 5 | `fitri.santoso` | Fitri Santoso | Pengadaan | PROC-Vendor-Master + FIN-Pembayaran-Input (Mengelola data master vendor sekaligus menginput pembayaran ke vendor) |
 | 6 | `wahyu.utami` | Wahyu Utami | Keuangan | FIN-Pembayaran-Input + FIN-Pembayaran-Approve (Menginput sekaligus menyetujui pembayaran) |
 
@@ -214,7 +216,7 @@ Direkomendasikan kepada Kepala Entitas agar menginstruksikan unit terkait untuk:
 
 **Kondisi**
 
-Hasil pengujian atas 139 akun aktif milik pegawai berstatus aktif per 30 November 2026 menunjukkan 8 akun (5,8%) tidak sesuai dengan pengendalian yang diharapkan: akun yang tidak digunakan dalam jangka waktu tertentu ditinjau dan dinonaktifkan.
+Hasil pengujian atas 139 akun aktif milik pegawai berstatus aktif per 30 November 2026 menunjukkan 9 akun (6,5%) tidak sesuai dengan pengendalian yang diharapkan: akun yang tidak digunakan dalam jangka waktu tertentu ditinjau dan dinonaktifkan. Sebanyak 1 pengecualian (adi.saputra) kemungkinan dipengaruhi isu kualitas data, sehingga perlu diverifikasi kepada entitas sebelum disimpulkan sebagai kelemahan pengendalian.
 
 **Kriteria**
 
@@ -243,20 +245,21 @@ Direkomendasikan kepada Kepala Entitas agar menginstruksikan unit terkait untuk:
 - Bukti utama: ad_users.csv; hr_pegawai.csv
 - Prosedur: Hitung umur sejak LastLogonDate atau WhenCreated bila belum pernah login, lalu bandingkan dengan ambang 90 hari.
 - Hasil yang diharapkan: Akun aktif digunakan dalam batas waktu yang ditetapkan.
-- Exception yang dihasilkan: 8
+- Exception yang dihasilkan: 9
 
 **Rincian pengecualian**
 
 | No | Akun | Nama | Unit | Keterangan |
 |---:|---|---|---|---|
-| 1 | `joko.hidayat` | Joko Hidayat | Pengadaan | Login terakhir 10-11-2025 (385 hari, batas 90 hari) |
-| 2 | `joko.lestari` | Joko Lestari | Perencanaan | Tidak pernah login sejak dibuat 03-07-2026 (150 hari) |
-| 3 | `yoga.kurniawan` | Yoga Kurniawan | Umum | Login terakhir 20-06-2026 (163 hari, batas 90 hari) |
-| 4 | `eka.wijaya` | Eka Wijaya | Pengadaan | Login terakhir 22-11-2025 (373 hari, batas 90 hari) |
-| 5 | `intan.anggraini` | Intan Anggraini | Pengadaan | Login terakhir 05-01-2026 (329 hari, batas 90 hari) |
-| 6 | `rina.hidayat` | Rina Hidayat | SDM | Login terakhir 09-03-2026 (266 hari, batas 90 hari) |
-| 7 | `adi.santoso` | Adi Santoso | Pengadaan | Login terakhir 20-08-2026 (102 hari, batas 90 hari) |
-| 8 | `bayu.saputra` | Bayu Saputra | Pengadaan | Login terakhir 21-05-2026 (193 hari, batas 90 hari) |
+| 1 | `joko.lestari` | Joko Lestari | Perencanaan | Tidak pernah login sejak dibuat 03-07-2026 (150 hari) |
+| 2 | `joko.hidayat` | Joko Hidayat | Pengadaan | Login terakhir 10-11-2025 (385 hari, batas 90 hari) |
+| 3 | `eka.wijaya` | Eka Wijaya | Pengadaan | Login terakhir 22-11-2025 (373 hari, batas 90 hari) |
+| 4 | `yoga.kurniawan` | Yoga Kurniawan | Umum | Login terakhir 20-06-2026 (163 hari, batas 90 hari) |
+| 5 | `adi.saputra` | Adi Saputra | Perencanaan | LastLogonDate tidak valid di data sumber; penggunaan akun sejak dibuat 08-11-2023 (1118 hari) tidak dapat dipastikan<br>⚠ *Perlu verifikasi: data akun ini memiliki isu kualitas data (Format tanggal); hasil uji dapat terpengaruh* |
+| 6 | `intan.anggraini` | Intan Anggraini | Pengadaan | Login terakhir 05-01-2026 (329 hari, batas 90 hari) |
+| 7 | `rina.hidayat` | Rina Hidayat | SDM | Login terakhir 09-03-2026 (266 hari, batas 90 hari) |
+| 8 | `adi.santoso` | Adi Santoso | Pengadaan | Login terakhir 20-08-2026 (102 hari, batas 90 hari) |
+| 9 | `bayu.saputra` | Bayu Saputra | Pengadaan | Login terakhir 21-05-2026 (193 hari, batas 90 hari) |
 
 ### 5.5 [C-03] Password akun pengguna tidak pernah kedaluwarsa
 
@@ -298,10 +301,10 @@ Direkomendasikan kepada Kepala Entitas agar menginstruksikan unit terkait untuk:
 | No | Akun | Nama | Unit | Keterangan |
 |---:|---|---|---|---|
 | 1 | `nanda.saputra` | Nanda Saputra | Teknologi Informasi | PasswordNeverExpires = True |
-| 2 | `gilang.utami` | Gilang Utami | SDM | PasswordNeverExpires = True |
+| 2 | `gilang.setiawan` | Gilang Setiawan | Umum | PasswordNeverExpires = True |
 | 3 | `ayu.kurniawan` | Ayu Kurniawan | Pengadaan | PasswordNeverExpires = True |
 | 4 | `sari.permata` | Sari Permata | Pengadaan | PasswordNeverExpires = True |
-| 5 | `gilang.setiawan` | Gilang Setiawan | Umum | PasswordNeverExpires = True |
+| 5 | `gilang.utami` | Gilang Utami | SDM | PasswordNeverExpires = True |
 
 ### 5.6 [C-06] Akun tidak dapat ditelusuri ke pemilik yang sah (orphan account)
 
@@ -309,7 +312,7 @@ Direkomendasikan kepada Kepala Entitas agar menginstruksikan unit terkait untuk:
 
 **Kondisi**
 
-Hasil pengujian atas 153 akun pengguna aktif (di luar service account) per 30 November 2026 menunjukkan 5 akun (3,3%) tidak sesuai dengan pengendalian yang diharapkan: setiap akun dapat ditelusuri ke pemilik yang sah.
+Hasil pengujian atas 153 akun pengguna aktif (di luar service account) per 30 November 2026 menunjukkan 5 akun (3,3%) tidak sesuai dengan pengendalian yang diharapkan: setiap akun dapat ditelusuri ke pemilik yang sah. Sebanyak 1 pengecualian (citra.hidayat) kemungkinan dipengaruhi isu kualitas data, sehingga perlu diverifikasi kepada entitas sebelum disimpulkan sebagai kelemahan pengendalian.
 
 **Kriteria**
 
@@ -342,11 +345,11 @@ Direkomendasikan kepada Kepala Entitas agar menginstruksikan unit terkait untuk:
 
 | No | Akun | Nama | Unit | Keterangan |
 |---:|---|---|---|---|
-| 1 | `eka.hidayat` | Eka Hidayat | Umum | EmployeeID EMP10002 tidak ditemukan di data SDM |
-| 2 | `vendor.konsultan` | Konsultan Aplikasi | Teknologi Informasi | EmployeeID kosong |
+| 1 | `vendor.konsultan` | Konsultan Aplikasi | Teknologi Informasi | EmployeeID kosong |
+| 2 | `citra.hidayat` | Citra Hidayat | SDM | EmployeeID EMP10038 tidak ditemukan di data SDM<br>⚠ *Perlu verifikasi: nama cocok dengan pegawai EMP10125 di data SDM; kemungkinan EmployeeID tidak sinkron antara AD dan SDM (EmployeeID EMP10125 terduplikasi di data SDM)* |
 | 3 | `rudi.hartono` | Rudi Hartono | Keuangan | EmployeeID EMP19931 tidak ditemukan di data SDM |
-| 4 | `magang.dewi` | Dewi (Magang 2025) | Umum | EmployeeID kosong |
-| 5 | `test.user` | Test User | Teknologi Informasi | EmployeeID kosong |
+| 4 | `test.user` | Test User | Teknologi Informasi | EmployeeID kosong |
+| 5 | `magang.dewi` | Dewi (Magang 2025) | Umum | EmployeeID kosong |
 
 ### 5.7 [C-07] Akun terindikasi bersama/generik (shared/generic account)
 
@@ -399,10 +402,14 @@ Pemeriksaan integritas file dilakukan dengan SHA-256. Validasi struktur mencakup
 
 | Severity | Dataset | Rule | Detail |
 |---|---|---|---|
-| Kritis | ad_users.csv | Format tanggal | Baris 2: LastLogonDate memiliki nilai tidak valid '2026-99-99 25:61:61' |
-| Kritis | hr_pegawai.csv | Unique key | Nilai duplikat: EMP10001 |
+| Kritis | ad_users.csv | Format tanggal | adi.saputra (baris 101 pada file): LastLogonDate bernilai '2026-99-99 25:61:61' tidak valid dan diperlakukan sebagai kosong |
+| Kritis | hr_pegawai.csv | Unique key | Nilai duplikat: EMP10125 |
 
 Isu kualitas data yang bersifat kritis perlu diselesaikan atau dipertimbangkan dampaknya sebelum hasil analisis digunakan sebagai dasar kesimpulan.
+
+## 7. Pengendalian Tanpa Pengecualian
+
+Seluruh pengendalian yang diuji memiliki pengecualian.
 
 ## 8. Batasan Pengujian
 

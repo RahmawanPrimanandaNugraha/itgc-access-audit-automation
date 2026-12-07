@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import csv
+import io
 import json
 import sys
 import tempfile
@@ -15,16 +18,18 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from generate_data import generate, write_csv  # noqa: E402
+
+from itgc_audit.__main__ import main as cli_main  # noqa: E402
 from itgc_audit.checks import is_generic_account, run_all  # noqa: E402
 from itgc_audit.loader import load, validate_data_quality  # noqa: E402
-from itgc_audit.report import risk_for, write_reports  # noqa: E402
+from itgc_audit.report import md_cell, risk_for, validate_config, write_reports  # noqa: E402
 
 CONFIG = json.loads((ROOT / "config" / "audit_config.json").read_text(encoding="utf-8"))
 AS_OF = date(2026, 11, 30)
 
 
-def build_dataset(folder: Path, seed: int) -> dict:
-    result = generate(AS_OF, seed)
+def build_dataset(folder: Path, seed: int, quality_issues: bool = False) -> dict:
+    result = generate(AS_OF, seed, include_quality_issues=quality_issues)
     write_csv(folder / "hr_pegawai.csv", result["hr"])
     write_csv(folder / "ad_users.csv", result["ad"])
     write_csv(folder / "ad_group_members.csv", result["members"])
@@ -77,11 +82,19 @@ class TestRules(unittest.TestCase):
 
     def test_data_quality_checks_detect_duplicates_and_date_inconsistency(self):
         hr = [
-            {"employee_id": "EMP1", "tanggal_masuk": datetime(2026, 1, 10), "tanggal_keluar": datetime(2025, 1, 10)},
+            {
+                "employee_id": "EMP1",
+                "tanggal_masuk": datetime(2026, 1, 10),
+                "tanggal_keluar": datetime(2025, 1, 10),
+            },
             {"employee_id": "EMP1", "tanggal_masuk": datetime(2026, 2, 1), "tanggal_keluar": None},
         ]
         ad = [
-            {"SamAccountName": "user1", "WhenCreated": datetime(2026, 1, 2), "LastLogonDate": datetime(2025, 1, 2)},
+            {
+                "SamAccountName": "user1",
+                "WhenCreated": datetime(2026, 1, 2),
+                "LastLogonDate": datetime(2025, 1, 2),
+            },
             {"SamAccountName": "user1", "WhenCreated": datetime(2026, 1, 2), "LastLogonDate": None},
         ]
         members = [
@@ -97,20 +110,31 @@ class TestRules(unittest.TestCase):
     def test_invalid_date_becomes_quality_issue_without_crashing(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            truth = build_dataset(folder, 42)
+            build_dataset(folder, 42)
             with (folder / "ad_users.csv").open(encoding="utf-8") as file:
                 rows = list(csv.DictReader(file))
-            rows[0]["LastLogonDate"] = "2026-99-99 25:61:61"
+            target = next(r for r in rows if r["EmployeeID"] and not r["SamAccountName"].startswith("svc_"))
+            target["LastLogonDate"] = "2026-99-99 25:61:61"
             write_csv(folder / "ad_users.csv", rows)
 
             data = load(folder)
-            self.assertTrue(any(issue.rule == "Format tanggal" for issue in data.quality_issues))
-            results = run_all(data, CONFIG, AS_OF)
-            self.assertLessEqual(sum(len(result.exceptions) for result in results), 35)
-            self.assertEqual(len(truth["expected_exceptions"]["C-01"]), 6)
+            issue = next(i for i in data.quality_issues if i.rule == "Format tanggal")
+            self.assertIn(target["SamAccountName"], issue.detail)
+            for result in run_all(data, CONFIG, AS_OF):
+                for item in result.exceptions:
+                    if item.account == target["SamAccountName"]:
+                        self.assertTrue(item.verify_note, f"{result.check_id} tanpa catatan verifikasi")
 
     def test_risk_is_derived_from_config(self):
-        expected = {"C-01": "Tinggi", "C-02": "Sedang", "C-03": "Sedang", "C-04": "Tinggi", "C-05": "Tinggi", "C-06": "Sedang", "C-07": "Sedang"}
+        expected = {
+            "C-01": "Tinggi",
+            "C-02": "Sedang",
+            "C-03": "Sedang",
+            "C-04": "Tinggi",
+            "C-05": "Tinggi",
+            "C-06": "Sedang",
+            "C-07": "Sedang",
+        }
         for check_id, risk in expected.items():
             self.assertEqual(risk_for(check_id, CONFIG), risk)
 
@@ -158,17 +182,99 @@ class TestEvidenceAndReport(unittest.TestCase):
                 rows = list(csv.DictReader(file))
             self.assertEqual(len(rows), sum(len(result.exceptions) for result in results))
 
-    def test_quality_issue_demo_fixture_is_detected(self):
+    def test_sections_are_numbered_consistently(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            result = generate(AS_OF, 42, include_quality_issues=True)
-            write_csv(folder / "hr_pegawai.csv", result["hr"])
-            write_csv(folder / "ad_users.csv", result["ad"])
-            write_csv(folder / "ad_group_members.csv", result["members"])
+            build_dataset(folder, 42)
             data = load(folder)
-            rules = {issue.rule for issue in data.quality_issues}
-            self.assertIn("Unique key", rules)
-            self.assertIn("Format tanggal", rules)
+            results = run_all(data, CONFIG, AS_OF)
+            paths = write_reports(folder / "out", results, data.evidence, CONFIG, AS_OF, data.quality_issues)
+            md = paths["markdown"].read_text(encoding="utf-8")
+            numbers = [line.split(".")[0][3:] for line in md.splitlines() if line.startswith("## ")]
+            self.assertEqual(numbers, [str(i) for i in range(1, 9)])
+
+
+class TestDataQualityImpact(unittest.TestCase):
+    """Isu kualitas data harus terdeteksi DAN pengecualian yang terdampak harus ditandai."""
+
+    def test_demo_fixture_matches_ground_truth_and_flags_affected_exceptions(self):
+        for seed in TestDetectionAccuracy.SEEDS:
+            with self.subTest(seed=seed), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                truth = build_dataset(folder, seed, quality_issues=True)
+                data = load(folder)
+                found = {(i.rule, i.dataset) for i in data.quality_issues}
+                expected = {(i["rule"], i["dataset"]) for i in truth["data_quality_issues"]}
+                self.assertEqual(found, expected)
+                for result in run_all(data, CONFIG, AS_OF):
+                    got = sorted(item.account for item in result.exceptions)
+                    self.assertEqual(got, truth["expected_exceptions"][result.check_id], result.check_id)
+                    flagged = sorted(item.account for item in result.exceptions if item.verify_note)
+                    self.assertEqual(
+                        flagged, truth["needs_verification"].get(result.check_id, []), result.check_id
+                    )
+
+    def test_clean_data_has_no_verification_flags(self):
+        for seed in TestDetectionAccuracy.SEEDS:
+            with self.subTest(seed=seed), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                build_dataset(folder, seed)
+                data = load(folder)
+                self.assertEqual(data.quality_issues, [])
+                results = run_all(data, CONFIG, AS_OF)
+                self.assertFalse(any(item.verify_note for r in results for item in r.exceptions))
+
+    def test_report_warns_about_affected_exceptions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            build_dataset(folder, 42, quality_issues=True)
+            data = load(folder)
+            results = run_all(data, CONFIG, AS_OF)
+            paths = write_reports(folder / "out", results, data.evidence, CONFIG, AS_OF, data.quality_issues)
+            md = paths["markdown"].read_text(encoding="utf-8")
+            self.assertIn("2 pengecualian ditandai *perlu verifikasi*", md)
+            with paths["csv"].open(encoding="utf-8-sig") as file:
+                notes = [row["catatan_verifikasi_kualitas_data"] for row in csv.DictReader(file)]
+            self.assertEqual(sum(1 for n in notes if n), 2)
+
+
+class TestConfigValidation(unittest.TestCase):
+    def test_shipped_config_is_valid(self):
+        validate_config(CONFIG)
+
+    def test_missing_risk_profile_is_rejected(self):
+        cfg = copy.deepcopy(CONFIG)
+        del cfg["risk_profiles"]["C-05"]
+        with self.assertRaisesRegex(ValueError, "C-05"):
+            validate_config(cfg)
+
+    def test_invalid_likelihood_is_rejected(self):
+        cfg = copy.deepcopy(CONFIG)
+        cfg["risk_profiles"]["C-01"]["likelihood"] = 5
+        with self.assertRaises(ValueError):
+            validate_config(cfg)
+
+    def test_invalid_dormant_days_and_regex_are_rejected(self):
+        for key, value in (("dormant_days", 0), ("dormant_days", "90"), ("generic_account_patterns", ["("])):
+            cfg = copy.deepcopy(CONFIG)
+            cfg[key] = value
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                validate_config(cfg)
+
+    def test_markdown_cell_escapes_pipe(self):
+        self.assertEqual(md_cell("a|b\nc"), "a\\|b c")
+
+    def test_cli_returns_error_code_instead_of_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "config.json"
+            cfg = copy.deepcopy(CONFIG)
+            del cfg["risk_profiles"]
+            bad.write_text(json.dumps(cfg), encoding="utf-8")
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = cli_main(["--config", str(bad), "--data", str(ROOT / "data")])
+            self.assertEqual(code, 2)
+            self.assertIn("Konfigurasi tidak valid", stderr.getvalue())
 
 
 if __name__ == "__main__":

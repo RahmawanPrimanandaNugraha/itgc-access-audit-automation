@@ -48,6 +48,15 @@ Pengujian menggunakan rule yang dapat dikonfigurasi. Data sintetis memiliki grou
 
 Simulasi menggunakan Likelihood × Impact skala 1–3. Mapping skor mengikuti konfigurasi risk matrix. Dengan skala 1–3, skor yang dapat muncul adalah 1, 2, 3, 4, 6, dan 9. Profil risiko per kontrol tersedia di config/audit_config.json. Dalam pemeriksaan nyata, parameter risiko harus ditetapkan sesuai tujuan pemeriksaan dan ketentuan yang berlaku.
 
+## Dampak Kualitas Data terhadap Temuan
+
+Data yang diterima dari entitas belum tentu andal. Dataset demo `data_quality_demo/` sengaja memuat dua isu:
+
+- **EmployeeID duplikat di data SDM.** Akibatnya, satu akun terlihat tidak memiliki pemilik (C-06), padahal pegawainya ada. Tool mencocokkan nama akun dengan data SDM sebagai kunci sekunder dan menandai pengecualian tersebut sebagai *perlu verifikasi*.
+- **LastLogonDate tidak valid.** Akibatnya, satu akun terbaca tidak pernah login (C-02), padahal aktif. Pengecualian ini juga ditandai *perlu verifikasi*.
+
+Kedua pengecualian tetap dilaporkan, tetapi tidak langsung disimpulkan sebagai kelemahan pengendalian. Pengecualian itu harus dikonfirmasi lebih dulu kepada entitas. Unit test memastikan hanya pengecualian yang benar-benar terdampak yang diberi tanda.
+
 ## Batasan
 
 LastLogonDate digunakan sebagai indikator. Atribut tersebut tidak diperlakukan sebagai bukti presisi aktivitas login. Temuan yang mengindikasikan login setelah termination perlu diuji lanjut menggunakan Security Event Log atau log autentikasi. C-07 menggunakan pola nama/deskripsi sebagai indikator awal, sehingga status shared/generic tetap membutuhkan konfirmasi. Service account dikecualikan dari uji akun pegawai dan perlu diuji tersendiri.
@@ -56,6 +65,6 @@ LastLogonDate digunakan sebagai indikator. Atribut tersebut tidak diperlakukan s
 
 - laporan_hasil_pengujian.md
 - laporan_hasil_pengujian.html
-- kertas_kerja_pengecualian.csv
+- kertas_kerja_pengecualian.csv (termasuk catatan verifikasi kualitas data)
 - docs/AUDIT_PROCEDURE_TEST_MATRIX.md
 - docs/PORTFOLIO_CASE_STUDY.md
