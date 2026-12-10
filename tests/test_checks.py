@@ -192,9 +192,7 @@ class TestEvidenceAndReport(unittest.TestCase):
                 baseline_data = load(folder)
                 baseline_c01 = run_all(baseline_data, CONFIG, AS_OF)[0]
                 employee_id = next(
-                    user["EmployeeID"]
-                    for user in baseline_data.ad_users
-                    if user["SamAccountName"] == account
+                    user["EmployeeID"] for user in baseline_data.ad_users if user["SamAccountName"] == account
                 )
                 with (folder / "hr_pegawai.csv").open(encoding="utf-8") as file:
                     hr_rows = list(csv.DictReader(file))
@@ -207,9 +205,7 @@ class TestEvidenceAndReport(unittest.TestCase):
                 data = load(folder)
                 c01 = run_all(data, CONFIG, AS_OF)[0]
                 exceptions = {item.account: item for item in c01.exceptions}
-                self.assertEqual(
-                    sorted(exceptions), truth["expected_exceptions"]["C-01"]
-                )
+                self.assertEqual(sorted(exceptions), truth["expected_exceptions"]["C-01"])
                 self.assertEqual(len(exceptions), 6)
                 self.assertIn(employee_id, exceptions[account].verify_note)
                 self.assertEqual(c01.population, baseline_c01.population)
