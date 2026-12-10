@@ -56,7 +56,29 @@ class AuditData:
 
     @property
     def hr_by_id(self) -> dict[str, dict]:
-        return {r["employee_id"]: r for r in self.hr if r.get("employee_id")}
+        """Pilih record SDM paling konservatif untuk ID duplikat.
+
+        Record berstatus keluar didahulukan agar konflik dengan record aktif
+        tidak menghilangkan pengecualian C-01. Isu duplikasi tetap ditandai
+        untuk verifikasi melalui validasi kualitas data.
+        """
+        result: dict[str, dict] = {}
+        for row in self.hr:
+            employee_id = row.get("employee_id")
+            if not employee_id:
+                continue
+            current = result.get(employee_id)
+            if current is None or self._hr_record_priority(row) < self._hr_record_priority(current):
+                result[employee_id] = row
+        return result
+
+    @staticmethod
+    def _hr_record_priority(row: dict) -> tuple[bool, datetime]:
+        terminated = str(row.get("status", "")).strip().lower() == "keluar"
+        termination_date = row.get("tanggal_keluar")
+        if not isinstance(termination_date, datetime):
+            termination_date = datetime.max
+        return (not terminated, termination_date)
 
     @property
     def groups_by_user(self) -> dict[str, set[str]]:

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- C-01 tetap mendeteksi akun pegawai keluar ketika `employee_id` duplikat memiliki record SDM yang bertentangan; pengecualian terkait ditandai **perlu verifikasi**.
+- Menambahkan pemetaan ilustratif keluaran prototipe ke SPKN.
+
 ## v1.0.1 - 2026-12-07
 - Validasi config diperketat: dormant_days harus bilangan bulat positif, daftar harus berisi teks, regex pola akun diuji, struktur sod_conflicts diperiksa.
 - Karakter `|` dan baris baru pada isi tabel Markdown di-escape agar tabel tidak rusak.

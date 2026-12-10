@@ -44,6 +44,7 @@ Ambang batas, daftar grup privileged, dan matriks pemisahan tugas diatur di [`co
 
 - [`docs/AUDIT_PROCEDURE_TEST_MATRIX.md`](docs/AUDIT_PROCEDURE_TEST_MATRIX.md) berisi prosedur, expected result, bukti, dan traceability.
 - [`docs/PORTFOLIO_CASE_STUDY.md`](docs/PORTFOLIO_CASE_STUDY.md) merangkum project dari perspektif portfolio pemeriksaan.
+- [`docs/SPKN_MAPPING.md`](docs/SPKN_MAPPING.md) memetakan keluaran prototipe ke SPKN secara ilustratif.
 
 ## Keluaran
 
@@ -85,7 +86,7 @@ Total pengecualian: 37
 
 ## Validasi akurasi
 
-Generator data menyisipkan anomali yang diketahui dan mencatatnya di `data/_ground_truth.json`. File ini **tidak dibaca oleh tool audit**. Sebanyak 21 unit test (dijalankan otomatis oleh GitHub Actions setiap push) membuat data dengan 5 seed berbeda dan memastikan:
+Generator data menyisipkan anomali yang diketahui dan mencatatnya di `data/_ground_truth.json`. File ini **tidak dibaca oleh tool audit**. Sebanyak 22 unit test (dijalankan otomatis oleh GitHub Actions setiap push) membuat data dengan 5 seed berbeda dan memastikan:
 
 - setiap anomali terdeteksi (tidak ada *false negative*);
 - tidak ada akun normal yang ikut ditandai (tidak ada *false positive*);
@@ -129,6 +130,7 @@ Generator data menyisipkan anomali yang diketahui dan mencatatnya di `data/_grou
 - Pengujian tidak mencakup log aktivitas aplikasi.
 - Service account dikecualikan dari uji akun pegawai dan perlu diuji tersendiri.
 - Isu kualitas data juga dapat **menyembunyikan** pengecualian (*false negative*). Contohnya, EmployeeID duplikat dapat membuat akun dinilai berdasarkan data pegawai yang salah. Karena itu, isu kualitas data yang kritis perlu diselesaikan bersama entitas, lalu pengujian dijalankan ulang.
+- Jika satu `employee_id` memiliki record SDM yang bertentangan, C-01 mengutamakan record berstatus keluar agar pengecualian tidak hilang. Akun terdampak tetap ditandai **perlu verifikasi**; pemilihan record ini tidak menyelesaikan konflik sumber.
 
 ## Kualitas data dan dampaknya terhadap temuan
 

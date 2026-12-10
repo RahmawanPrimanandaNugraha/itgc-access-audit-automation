@@ -178,9 +178,56 @@ class TestEvidenceAndReport(unittest.TestCase):
             self.assertIn("<th>Populasi</th>", html)
             self.assertNotIn("keluar/mutasi", html)
             self.assertIn("ambang 90 hari", md)
+            self.assertNotIn("{dormant_days}", md)
             with paths["csv"].open(encoding="utf-8-sig") as file:
                 rows = list(csv.DictReader(file))
             self.assertEqual(len(rows), sum(len(result.exceptions) for result in results))
+
+    def test_conflicting_duplicate_employee_does_not_hide_c01_exception(self):
+        for position in ("before", "after"):
+            with self.subTest(position=position), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                truth = build_dataset(folder, 42)
+                account = truth["expected_exceptions"]["C-01"][0]
+                baseline_data = load(folder)
+                baseline_c01 = run_all(baseline_data, CONFIG, AS_OF)[0]
+                employee_id = next(
+                    user["EmployeeID"]
+                    for user in baseline_data.ad_users
+                    if user["SamAccountName"] == account
+                )
+                with (folder / "hr_pegawai.csv").open(encoding="utf-8") as file:
+                    hr_rows = list(csv.DictReader(file))
+                departed = next(row for row in hr_rows if row["employee_id"] == employee_id)
+                conflicting = dict(departed, status="Aktif", tanggal_keluar="")
+                index = 0 if position == "before" else len(hr_rows)
+                hr_rows.insert(index, conflicting)
+                write_csv(folder / "hr_pegawai.csv", hr_rows)
+
+                data = load(folder)
+                c01 = run_all(data, CONFIG, AS_OF)[0]
+                exceptions = {item.account: item for item in c01.exceptions}
+                self.assertEqual(
+                    sorted(exceptions), truth["expected_exceptions"]["C-01"]
+                )
+                self.assertEqual(len(exceptions), 6)
+                self.assertIn(employee_id, exceptions[account].verify_note)
+                self.assertEqual(c01.population, baseline_c01.population)
+
+                paths = write_reports(
+                    folder / "out",
+                    [c01],
+                    data.evidence,
+                    CONFIG,
+                    AS_OF,
+                    data.quality_issues,
+                )
+                self.assertIn("Perlu verifikasi", paths["markdown"].read_text(encoding="utf-8"))
+                self.assertIn("Perlu verifikasi", paths["html"].read_text(encoding="utf-8"))
+                with paths["csv"].open(encoding="utf-8-sig") as file:
+                    rows = list(csv.DictReader(file))
+                flagged = next(row for row in rows if row["akun"] == account)
+                self.assertIn(employee_id, flagged["catatan_verifikasi_kualitas_data"])
 
     def test_sections_are_numbered_consistently(self):
         with tempfile.TemporaryDirectory() as tmp:
